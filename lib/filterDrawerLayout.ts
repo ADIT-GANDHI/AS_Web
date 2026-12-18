@@ -19,10 +19,12 @@ export const FILTER_DRAWER_BG_OPACITY = 1;
 /** Songs listing parda — client 13 Oct: ~95% for readability over page. */
 export const FILTER_DRAWER_SONGS_BG_OPACITY = 0.95;
 
-/** Songs: scrollbar `right` inset. Live site is 18px, then +3, +5, +5, and +3 more (Theme still clears the ×). */
-/* 12 Nov — +2px inset so the track sits inside the wave edge (hides the
-   thin “point” / double-line against the parda right edge). PREV: 34. */
-export const FILTER_DRAWER_SONGS_SCROLL_RIGHT_PX = 36;
+/** Songs: scrollbar `right` inset from the drawer box.
+   Parda PNG keeps ~56/1080 transparent fringe on the right (~19px at 360 drawer),
+   so CSS 25 leaves only ~6px to the opaque edge. Left text→opaque is 25 — set
+   scrollRight = fringe≈19 + 25 = 44 so right track→opaque also reads ~25.
+   PREV: 25 (box-symmetric, looked tight); 36 (12 Nov); 34 before that. */
+export const FILTER_DRAWER_SONGS_SCROLL_RIGHT_PX = 44;
 /** Songs scrollbar track width — keep in sync with CLFilterPanel track. */
 export const FILTER_DRAWER_SONGS_SCROLL_TRACK_PX = 6;
 

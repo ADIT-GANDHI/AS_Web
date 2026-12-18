@@ -369,12 +369,13 @@
   background-position: left center;
 }
 
-/* Song detail: the highlighted column is .cld-detail-body-align (856px).
-   The explore block is 48px narrower than that column, so the stroke stretches
-   back out to the column edges and stops there. */
+/* Song detail dotted row rule — Dec 1 client: stop the stroke sticking past
+   the 856px content column. Keep the line flush to the explore row width
+   (no ±24px breakout). PREV: left -24px / width calc(100% + 48px). */
 .cld-page .clp-related .explore-item:not(:last-child)::after {
-  left: -24px;
-  width: calc(100% + 48px);
+  left: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .clp-related .explore-item:not(:last-child) .explore-body {
@@ -433,13 +434,14 @@
 /* ── Songs detail Explore (15 Oct + 26 Oct client) ── */
 
 /* | stays on the end of line 1 — never leads a wrapped keyword row.
-   PREV: .explore-theme--chip::before put | before each chip. */
+   PREV: .explore-theme--chip::before put | before each chip.
+   Dec 1: song detail uses flow <span> separators + hide-on-wrap (no orphan |). */
 .cld-page .clp-related .explore-theme--chip::before {
   content: none;
   margin: 0;
 }
 
-.cld-page .clp-related .explore-theme:not(:last-child)::after {
+.cld-page .clp-related .explore-themes:not(.explore-themes--flow-sep) .explore-theme:not(:last-child)::after {
   content: '|';
   margin-left: 12px;
   color: var(--ajab-ink-200);
@@ -447,6 +449,29 @@
   font-weight: 300;
   font-size: inherit;
   user-select: none;
+}
+
+.cld-page .clp-related .explore-themes--flow-sep .explore-theme:not(:last-child)::after {
+  content: none;
+}
+
+/* Flow seps own the 12px gutters (column-gap would double-space around |). */
+.cld-page .clp-related .explore-themes--flow-sep {
+  column-gap: 0;
+}
+
+.cld-page .clp-related .explore-theme-sep--flow {
+  margin: 0 12px;
+  color: var(--ajab-ink-200);
+  font-family: var(--ajab-font-serif);
+  font-weight: 300;
+  font-size: inherit;
+  user-select: none;
+  line-height: 1;
+}
+
+.cld-page .clp-related .explore-theme-sep--flow.is-wrap-break {
+  display: none;
 }
 
 /* 12 Nov — All + chips use the same dotted underline under the full label.
@@ -607,4 +632,27 @@
 .cld-page .clp-related .explore-theme,
 .cld-page .clp-related .explore-theme--chip::before {
   font-size: 20px;
+}
+
+/* Dec 1 client (was on-call) — Explore chip typography:
+   translit roman / ink; translation italic + softer grey. */
+.cld-page .clp-related .explore-theme-translit {
+  font-style: normal;
+  font-family: var(--ajab-font-serif);
+  color: var(--ajab-ink-700);
+}
+
+.cld-page .clp-related .explore-theme-translation {
+  font-family: var(--ajab-font-serif);
+  font-style: italic;
+  font-weight: 400;
+  color: var(--ajab-ink-300);
+}
+
+.cld-page .clp-related .explore-theme.active .explore-theme-translit {
+  color: var(--ajab-ink-900);
+}
+
+.cld-page .clp-related .explore-theme.active .explore-theme-translation {
+  color: var(--ajab-ink-400);
 }

@@ -119,9 +119,10 @@
 
 /* ── Versions section — same 856px content column; arrows hang outside ── */
 .cld-versions-section {
-  --cld-version-card-w: 250px;
+  /* Dec 1 — closer to All Songs card width/gap rhythm. PREV: 250 / 25. */
+  --cld-version-card-w: 240px;
   --cld-version-thumb-h: 120px;
-  --cld-version-gap: 25px;
+  --cld-version-gap: 36px;
   --cld-artboard-w: 1925;
   margin: 0 auto var(--cld-gap-versions-header);
   width: min(856px, 100%);
@@ -220,8 +221,8 @@
   scroll-behavior: smooth;
   scrollbar-width: none;
   width: 100%;
-  /* Room for hanging bottom wave + listing-matched drop-shadow glow. */
-  padding: 0 0 32px;
+  /* Dec 1 — even top/bottom air for hanging wave + drop-shadow. PREV: 0 0 32px. */
+  padding: 24px 0 24px;
 }
 
 /* REVERT: gap 66px; padding 8px 0 48px / 24px */
@@ -233,7 +234,7 @@
 .cld-version-card {
   --wc-width: var(--cld-version-card-w);
   --wc-thumb-h: var(--cld-version-thumb-h);
-  flex: 0 0 250px;
+  flex: 0 0 var(--cld-version-card-w);
   /* Match All Songs listing: glow follows the wavy silhouette (incl. lower wave). */
   --wc-shadow: none;
   box-shadow: none;
@@ -288,14 +289,24 @@
 .cld-version-card-title {
   font-family: var(--ajab-font-serif);
   font-weight: 400;
-  font-size: 18px;
+  /* Dec 1 — match All Songs listing title (21px). PREV: 18px. */
+  font-size: 21px;
   color: var(--ajab-pink-primary);
-  line-height: 1.2;
-  margin-bottom: 4px;
+  line-height: 1.35em;
+  margin-bottom: 3px;
 }
 
 .cld-version-card.is-current .cld-version-card-title {
   color: var(--ajab-ink-700);
+}
+
+/* Dec 1 client — selected carousel card reads as light grey (live-site cue).
+   Soft fill on the card + body; current title stays ink-700. */
+.cld-version-card.is-current {
+  background-color: #f0f0f0;
+}
+.cld-version-card.is-current .wc-body {
+  background-color: #f0f0f0;
 }
 
 /* REVERT: font-size 18px; margin-bottom 6px */
@@ -315,14 +326,14 @@
   color: var(--ajab-ink-700) !important;
 }
 
-/* Version subtitle — PDF measured: Lora Italic 16px var(--ajab-ink-300) */
+/* Version subtitle — Dec 1 match All Songs (17px / 1.3em). PREV: 16px. */
 .cld-version-card-subtitle {
   font-family: var(--ajab-font-serif);
   font-style: italic;
-  font-size: 16px;
+  font-size: 17px;
   color: var(--ajab-ink-300);
-  line-height: 1.2;
-  margin-bottom: 8px;
+  line-height: 1.3em;
+  margin-bottom: 5px;
 }
 
 /* REVERT: font-size 16.5px; margin-bottom 11px */
@@ -330,10 +341,11 @@
 .cld-version-card-meta {
   font-family: var(--ajab-font-sans);
   font-weight: 300;
-  font-size: 13.5px;
-  color: var(--ajab-ink-700);
-  line-height: 1.35;
-  margin-bottom: 2px;
+  /* Dec 1 — match All Songs meta 14px / #3c3c3b. PREV: 13.5px ink-700. */
+  font-size: 14px;
+  color: #3c3c3b;
+  line-height: 1.4em;
+  margin-bottom: 4px;
 }
 
 /* REVERT: font-size 14px; margin-bottom 3px */
@@ -507,6 +519,9 @@
   max-height: 250px;
   overflow-x: hidden;
   overflow-y: scroll;
+  /* Dec 1 client — gap between about copy and classic scrollbar. */
+  padding-right: 12px;
+  box-sizing: border-box;
   /* Do not set scrollbar-width or scrollbar-color here.
      Chrome then keeps the native bar, which overlays the last word and fades after scroll.
      The classic rules below stay in their own track and stay visible. */
@@ -758,6 +773,8 @@
   font-weight: 300;
   line-height: 1.55;
   color: #6d6f71;
+  /* Dec 1 — gap between notes copy and classic scrollbar. PREV: none. */
+  padding-right: 12px;
   scrollbar-width: thin;
   /* 11 Nov greys — thumb #b8b8b8 → #c0c0c0 (sep grey); track stays #e8e8e8. */
   scrollbar-color: #c0c0c0 #e8e8e8;
@@ -828,6 +845,26 @@
 /* CMS HTML — base normal; only <em>/<i> italic (matches ajabshahar.com). */
 .cld-lyrics--html p {
   margin: 0 0 0.35em;
+}
+
+/* Dec 1 / client — lyrics “couplet” preset until CMS ships formal presets.
+   CMS already tags opening couplets with .initial-couplets; style them here
+   (italic + lighter grey) for english / hindi / translit views. Full poem-body
+   presets still need backend + on-call typography. */
+.cld-lyrics--html .initial-couplets,
+.cld-lyrics--html span.initial-couplets {
+  font-style: italic;
+  color: var(--ajab-ink-300);
+  font-weight: 400;
+}
+
+/* CMS “Translation: Name” links inside HTML lyrics — keep pink + clickable. */
+.cld-lyrics--html a {
+  color: var(--ajab-pink-primary);
+  text-decoration: none;
+}
+.cld-lyrics--html a:hover {
+  text-decoration: underline;
 }
 
 .cld-lyrics--html p:last-child {

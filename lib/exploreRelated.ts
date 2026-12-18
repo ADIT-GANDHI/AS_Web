@@ -161,9 +161,58 @@ function keywordsHaveNestedContent(keywords: any[]): boolean {
 }
 
 /**
+ * Round-robin merge so “All” is not just keyword[0]’s list padded with the rest.
+ * Dec 1 client — Explore All looked identical to the first keyword chip.
+ */
+function interleaveKeywordEntries(keywords: any[]): ExploreListEntry[] {
+  const queues = keywords.map((kw) => entriesFromNestedKeyword(kw));
+  const out: ExploreListEntry[] = [];
+  const seen = new Set<string>();
+  let progressed = true;
+  while (progressed) {
+    progressed = false;
+    for (const queue of queues) {
+      while (queue.length) {
+        const entry = queue.shift()!;
+        const id =
+          entry.item?.id != null && entry.item?.id !== ''
+            ? String(entry.item.id)
+            : '';
+        const key = `${entry.bucket}:${id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(entry);
+        progressed = true;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+function entriesFromAllBucket(data: Record<string, unknown>): ExploreListEntry[] {
+  const out: ExploreListEntry[] = [];
+  const seen = new Set<string>();
+  for (const item of asArray(data.all)) {
+    const bucket = inferBucket(item) || 'songs';
+    const id = item?.id != null && item?.id !== '' ? String(item.id) : '';
+    const key = `${bucket}:${id || JSON.stringify(item).slice(0, 40)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      bucket,
+      item: { ...item, admin_related: isAdminRelatedItem(item) },
+      formatTag: formatTagFor(bucket, item),
+    });
+  }
+  return out;
+}
+
+/**
  * Mixed Explore list.
- * - All: merge nested songs/poems/reflections across keywords (deduped),
- *   else fall back to top-level buckets.
+ * - All (Dec 1 UI workaround for BE mix): prefer CMS `data.all` (curated related
+ *   + cross-keyword picks), then append interleaved leftover keyword rows so
+ *   All ≠ first keyword. Fall back to interleaved keywords / top-level buckets.
  * - Keyword: that keyword's nested arrays only.
  */
 export function buildExploreEntries(
@@ -181,22 +230,31 @@ export function buildExploreEntries(
     return [];
   }
 
-  if (keywordsHaveNestedContent(keywords)) {
-    const out: ExploreListEntry[] = [];
-    const seen = new Set<string>();
-    for (const kw of keywords) {
-      for (const entry of entriesFromNestedKeyword(kw)) {
+  const curatedAll = entriesFromAllBucket(data);
+  if (curatedAll.length) {
+    const seen = new Set(
+      curatedAll.map((e) => {
         const id =
-          entry.item?.id != null && entry.item?.id !== ''
-            ? String(entry.item.id)
-            : '';
-        const key = `${entry.bucket}:${id}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push(entry);
-      }
+          e.item?.id != null && e.item?.id !== '' ? String(e.item.id) : '';
+        return `${e.bucket}:${id}`;
+      })
+    );
+    const extras: ExploreListEntry[] = [];
+    for (const entry of interleaveKeywordEntries(keywords)) {
+      const id =
+        entry.item?.id != null && entry.item?.id !== ''
+          ? String(entry.item.id)
+          : '';
+      const key = `${entry.bucket}:${id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      extras.push(entry);
     }
-    // Keep curator-picked rows first across the merged list.
+    return [...curatedAll, ...extras];
+  }
+
+  if (keywordsHaveNestedContent(keywords)) {
+    const out = interleaveKeywordEntries(keywords);
     const admin = out.filter((e) => isAdminRelatedItem(e.item));
     const rest = out.filter((e) => !isAdminRelatedItem(e.item));
     return [...admin, ...rest];

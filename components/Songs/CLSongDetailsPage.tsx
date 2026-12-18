@@ -366,6 +366,7 @@ export default function CLSongDetailsPage({
   const hasNotes = notesText.trim().length > 0;
   const hasGlossary = glossaryText.trim().length > 0;
   const videoId = extractYouTubeId(data?.youtube_video_id || data?.youtubeVideoId || '');
+  const soundCloudUrl = String(data?.soundCloudTrackUrl || data?.soundcloud_track_id || '').trim();
 
   // Split lyrics into stanzas (separated by blank lines)
   const stanzas = useMemo(
@@ -386,21 +387,42 @@ export default function CLSongDetailsPage({
       getText(item?.singer) ||
       ''
     ).toUpperCase();
+    /* Dec 1 / client — listing + main title show year; carousel was missing it.
+       CMS often leaves `year` empty and puts "(2006)" only on Songtitle_transliteration,
+       while umbrellaTitleText has the bare title. Prefer umbrella for title, year from
+       transliteration / any year field. */
+    const umbrellaTitle =
+      getText(item?.umbrellaTitleText) ||
+      getText(item?.umbrellaTitle) ||
+      '';
+    const titledWithYear =
+      getText(item?.Songtitle_transliteration) ||
+      getText(item?.song_title_transliteration) ||
+      getText(item?.song_title) ||
+      '';
+    const titleRaw = umbrellaTitle || titledWithYear || 'Untitled';
+    const yearFromField =
+      getText(item?.year) ||
+      getText(item?.Year) ||
+      getText(item?.song_year) ||
+      getText(item?.year_of_production) ||
+      getText(item?.year_of_recording) ||
+      '';
+    const yearFromTitle =
+      titledWithYear.match(/\((\d{4})\)\s*$/)?.[1] ||
+      titleRaw.match(/\((\d{4})\)\s*$/)?.[1] ||
+      '';
+    const year = yearFromField || yearFromTitle;
+    const title = titleRaw.replace(/\s*\(\d{4}\)\s*$/, '').trim() || titleRaw;
     return {
       id: item?.id,
-      title:
-        getText(item?.umbrellaTitleText) ||
-        getText(item?.Songtitle_transliteration) ||
-        getText(item?.song_title_transliteration) ||
-        getText(item?.umbrellaTitle) ||
-        getText(item?.song_title) ||
-        'Untitled',
+      title,
       subtitle: getText(item?.songTitle) || getText(item?.songtitletraan) || '',
       singer: versionSinger,
       singsLabel: resolveSongSingsLabel(item || {}, versionSinger),
       poet: (getText(item?.poet) || '').toUpperCase(),
       image: resolveCmsAssetUrl(item?.thumbnailUrl || item?.thumbnail_url),
-      year: getText(item?.year) || getText(item?.Year) || getText(item?.song_year) || '',
+      year,
     };
   });
 
@@ -536,8 +558,15 @@ export default function CLSongDetailsPage({
             <div className="cld-video-wrap">
               {videoId ? (
                 <YouTubeEmbedFrame videoId={videoId} title={headerTitle} />
+              ) : soundCloudUrl ? (
+                /* Dec 14 — audio-only songs have a SoundCloud link and no YouTube ID. */
+                <iframe
+                  src={`https://w.soundcloud.com/player/?url=${encodeURIComponent(soundCloudUrl)}&visual=true&auto_play=false`}
+                  title={headerTitle}
+                  allow="autoplay"
+                />
               ) : (
-                <div className="cld-video-placeholder">Video unavailable (API offline)</div>
+                <div className="cld-video-placeholder">Video unavailable</div>
               )}
             </div>
 
@@ -572,7 +601,8 @@ export default function CLSongDetailsPage({
                 <h1 className="cld-song-title">{lyricsTitle}</h1>
                 {poet && (
                   <div>
-                    <span className="cld-song-poet-label cld-song-poet">poet </span>
+                    {/* Dec 1 — double space after poet label */}
+                    <span className="cld-song-poet-label cld-song-poet">poet{'\u00A0\u00A0'}</span>
                     <Link href={poetHref} className="cld-song-poet cld-song-poet-link">
                       {poet}
                     </Link>
@@ -623,7 +653,8 @@ export default function CLSongDetailsPage({
 
               {translatorName && script === 'english' ? (
                 <p className="cld-lyrics-translation">
-                  Translation{' '}
+                  {/* Dec 1 — double space after Translation; name stays pink link */}
+                  Translation{'\u00A0\u00A0'}
                   {translatorHref ? (
                     <Link href={translatorHref} className="cld-lyrics-translation-name">
                       {translatorName}

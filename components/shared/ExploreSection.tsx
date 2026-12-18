@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   buildExploreEntries,
   getExploreItemDescription,
@@ -68,6 +68,7 @@ export default function ExploreSection({
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [listExpanded, setListExpanded] = useState(false);
   const [visibleCount, setVisibleCount] = useState(initialCount);
+  const themesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setActiveKeywordId('all');
@@ -121,13 +122,47 @@ export default function ExploreSection({
       : null;
 
   const allEntries = useMemo(() => buildExploreEntries(data, 'all'), [data]);
+
+  /* Dec 1 client — drop the | danda when the next keyword wraps to a new line
+     (no orphan pipe at the end of line 1 / leading pipe on line 2). */
+  useLayoutEffect(() => {
+    if (!songDetailFooter) return;
+    const row = themesRef.current;
+    if (!row) return;
+
+    const syncWrapSeps = () => {
+      const seps = row.querySelectorAll<HTMLElement>('[data-explore-sep]');
+      seps.forEach((sep) => {
+        const prev = sep.previousElementSibling as HTMLElement | null;
+        const next = sep.nextElementSibling as HTMLElement | null;
+        const wraps = !!(prev && next && prev.offsetTop !== next.offsetTop);
+        sep.classList.toggle('is-wrap-break', wraps);
+        sep.setAttribute('aria-hidden', wraps ? 'true' : 'false');
+      });
+    };
+
+    syncWrapSeps();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncWrapSeps) : null;
+    ro?.observe(row);
+    window.addEventListener('resize', syncWrapSeps);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncWrapSeps);
+    };
+  }, [songDetailFooter, keywords, activeKeywordId]);
+
   if (!keywords.length && !allEntries.length) return null;
 
   return (
     <section className={`explore-section ${className}`.trim()}>
       <h2 className="explore-title">Explore</h2>
 
-      <div className="explore-themes" role="tablist" aria-label="Explore themes">
+      <div
+        ref={themesRef}
+        className={`explore-themes${songDetailFooter ? ' explore-themes--flow-sep' : ''}`}
+        role="tablist"
+        aria-label="Explore themes"
+      >
         <button
           type="button"
           role="tab"
@@ -138,8 +173,13 @@ export default function ExploreSection({
           <span className="explore-theme-mark">All</span>
         </button>
         {keywords.map((kw) => (
+          <Fragment key={kw.id}>
+            {songDetailFooter ? (
+              <span className="explore-theme-sep explore-theme-sep--flow" data-explore-sep>
+                |
+              </span>
+            ) : null}
             <button
-              key={kw.id}
               type="button"
               role="tab"
               aria-selected={activeKeywordId === kw.id}
@@ -156,6 +196,7 @@ export default function ExploreSection({
                 ) : null}
               </span>
             </button>
+          </Fragment>
         ))}
       </div>
 

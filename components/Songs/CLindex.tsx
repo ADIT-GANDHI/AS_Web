@@ -3,8 +3,8 @@
 import Loader from '@/components/Loader';
 import Header from '@/components/Header';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import RepeatingPageBackground from '@/components/shared/RepeatingPageBackground';
-import { SONGS_LISTING_BG } from '@/lib/pageBackgroundTiles';
+import SongsListingBackground from '@/components/Songs/SongsListingBackground';
+/* PREV (no parallax): RepeatingPageBackground + SONGS_LISTING_BG composite. */
 import { MOCK_SONGS, SONGS_FILTER, SONGS_INTRO } from './CLconstants';
 import InfiniteLoadSentinel from '@/components/shared/InfiniteLoadSentinel';
 import ListingFilterBar from '@/components/shared/ListingFilterBar';
@@ -53,6 +53,12 @@ function formatSongListItem(item: Record<string, unknown>) {
     (Array.isArray(item.singer_names) ? item.singer_names[0] : item.singer_names) ||
     '';
   const rawPoet = item.poet || item.poet_display || '';
+  /* Dec 1 / BE workaround — keep poet_ids so we can hide poets with 0 songs. */
+  const poetIdsRaw = Array.isArray(item.poet_ids)
+    ? item.poet_ids
+    : item.poet_raw != null
+      ? String(item.poet_raw).split(/[,\s]+/)
+      : [];
   return {
     id: String(item.id || ''),
     Songtitle_transliteration: String(
@@ -61,6 +67,7 @@ function formatSongListItem(item: Record<string, unknown>) {
     songtitletraan: String(item.songtitletraan || item.songTitle || ''),
     singer: String(rawSinger).replace(/\s+/g, ' ').trim(),
     poet: String(rawPoet).replace(/\s+/g, ' ').trim(),
+    poet_ids: poetIdsRaw.map((v) => String(v).trim()).filter(Boolean),
     thumbnailUrl: String(item.thumbnailUrl || item.thumbnail_url || ''),
   };
 }
@@ -278,8 +285,70 @@ export default function CLSongsIndex() {
     return Array.from(byId.values());
   }, [availableSingers, singerIds, labelLookup]);
 
+  /**
+   * Dec 1 / BE workaround — poets that appear in song_filters but have no songs
+   * (e.g. Sufi Vali Muhammad Turaab) must not stay in the parda list.
+   * Once the catalog is fully loaded, keep poets that match a song by id or name.
+   */
+  /* Dec 14 — know this up front, not only after scrolling every page. The full
+     list is large (about 5 MB), so it loads once, when the filter drawer first
+     opens. song_filters can't be used: it still lists poets with no public song. */
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [publicPoetIds, setPublicPoetIds] = useState<Set<string> | null>(null);
+  const poetIdsRequested = useRef(false);
+
+  useEffect(() => {
+    if (!filterDrawerOpen || poetIdsRequested.current) return;
+    poetIdsRequested.current = true;
+
+    const loadPoetIds = async () => {
+      try {
+        const res = await fetch(`${AJAB_API_BASE}/Api/list?search=&page=1&limit=1000&singer=&poet=`);
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        const json = await res.json();
+        const rows: Record<string, unknown>[] = Array.isArray(json?.data) ? json.data : [];
+        const total = parseCatalogTotal(json?.total);
+        /* A partial list would hide poets who do have songs. */
+        if (!rows.length || total == null || rows.length < total) return;
+        setPublicPoetIds(
+          new Set(rows.flatMap((row) => formatSongListItem(row).poet_ids || []).map(String))
+        );
+      } catch {
+        poetIdsRequested.current = false; /* try again on the next open */
+      }
+    };
+    void loadPoetIds();
+  }, [filterDrawerOpen]);
+
+  const poetsWithSongs = useMemo(() => {
+    if (publicPoetIds) return { ids: publicPoetIds, names: new Set<string>() };
+    const catalogComplete =
+      catalogTotal != null && allSongs.length > 0 && allSongs.length >= catalogTotal;
+    if (!catalogComplete) return null;
+    const ids = new Set<string>();
+    const names = new Set<string>();
+    for (const song of allSongs) {
+      for (const pid of song.poet_ids || []) ids.add(String(pid));
+      const name = String(song.poet || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+      if (name) names.add(name);
+    }
+    return { ids, names };
+  }, [allSongs, catalogTotal, publicPoetIds]);
+
   const panelPoets = useMemo(() => {
-    const byId = new Map(availablePoets.map((o) => [o.id, o]));
+    let source = availablePoets;
+    if (poetsWithSongs) {
+      source = availablePoets.filter((opt) => {
+        if (poetIds.includes(opt.id)) return true;
+        if (poetsWithSongs.ids.has(opt.id)) return true;
+        const label = opt.label.replace(/\s+/g, ' ').trim().toLowerCase();
+        return label ? poetsWithSongs.names.has(label) : false;
+      });
+    }
+    const byId = new Map(source.map((o) => [o.id, o]));
     poetIds.forEach((id) => {
       if (!byId.has(id)) {
         byId.set(id, {
@@ -289,7 +358,7 @@ export default function CLSongsIndex() {
       }
     });
     return Array.from(byId.values());
-  }, [availablePoets, poetIds, labelLookup]);
+  }, [availablePoets, poetIds, labelLookup, poetsWithSongs]);
 
   const panelThemes = useMemo(() => {
     const byId = new Map(availableThemes.map((o) => [o.id, o]));
@@ -663,11 +732,8 @@ export default function CLSongsIndex() {
   return (
     <div className="cl-songs-page-root cl-songs-page-root--listing">
       <div ref={pageShellRef} className="cl-songs-page-shell">
-        <RepeatingPageBackground
-          containerRef={pageShellRef}
-          tile={SONGS_LISTING_BG}
-          deferUntilLoad
-        />
+        {/* Dec 1 — marble/tamburas parallax 1 : 0.75 (fg : bg). */}
+        <SongsListingBackground containerRef={pageShellRef} />
         <Header />
         <main className="relative z-10">
           <div className="cl-songs-page cl-songs-listing-page">
@@ -703,6 +769,8 @@ export default function CLSongsIndex() {
                 /* Width stays 360, same as the previous curtain. The 480 art is fitted inside it. */
                 drawerWidth: 360,
                 songsPardaLayout: true,
+                open: filterDrawerOpen,
+                onOpenChange: setFilterDrawerOpen,
               }}
               azRow={
                 <div className="cl-az-row">

@@ -1,7 +1,15 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { createPortal } from 'react-dom';
 import type {
   ListingFilterCategory,
@@ -176,18 +184,25 @@ export default function CLFilterPanel({
   songsPardaLayout = false,
 }: ListingFilterPanelProps) {
   const panelWidthPx = `${drawerWidth}px`;
-  /* Songs: left 25 (PREV 28 — shift the list 3px left so Filter by / × balance). */
+  /* Songs: left 25 from opaque body (parda left is flush). */
   const pardaPadL = songsPardaLayout ? 25 : 20;
-  const pardaPadR = songsPardaLayout ? 20 : 20;
+  /* Dec 9 — match left visual gap: scrollRight already includes PNG right fringe
+     (~19) + 25. Footer/Clear-all uses the same outer inset. PREV padR: 20 / 25. */
+  const pardaPadR = songsPardaLayout ? FILTER_DRAWER_SONGS_SCROLL_RIGHT_PX : 20;
   const pardaTopPad = songsPardaLayout ? 20 : 24;
   const scrollRight = songsPardaLayout ? FILTER_DRAWER_SONGS_SCROLL_RIGHT_PX : 20;
   const scrollTrackW = songsPardaLayout ? FILTER_DRAWER_SONGS_SCROLL_TRACK_PX : 6;
   /* Center line of scrollbar (= × center). */
   const scrollCenter = scrollRight + scrollTrackW / 2;
-  /* List clears the track only — no extra “× padding” stealing Theme width. */
-  const listPadR = songsPardaLayout ? scrollRight + scrollTrackW + 4 : 40;
-  /* Filter-by row: clear the × glyph only (absolute); tighter than listPadR. */
-  const filterByPadR = songsPardaLayout ? Math.ceil(scrollCenter + 10) : 36;
+  /* 28px × glyph ≈ 14px past center (used by filterByPadR + rule end). */
+  const closeGlyphHalfPx = songsPardaLayout ? 14 : 0;
+  /* Text clears the track. Gap text→track ≈14. PREV: +22, then +14 at scroll 25. */
+  const listPadR = songsPardaLayout ? scrollRight + scrollTrackW + 14 : 40;
+  /* Filter-by row: clear the × glyph. PREV: scrollCenter+10 — THEME clipped after
+     scrollRight 44. */
+  const filterByPadR = songsPardaLayout
+    ? Math.ceil(scrollCenter + closeGlyphHalfPx + 2)
+    : 36;
   const sepColor = songsPardaLayout ? '#c0c0c0' : '#B1B1B1';
   /* 15 Oct — all filter words 17px (Songs + others in this panel). */
   const listFontPx = '17px';
@@ -197,13 +212,13 @@ export default function CLFilterPanel({
   /* 16 Nov — drawer PNG is Lanczos-pre-stretched (sy≈1.25 in prepare-songs-parda.mjs).
      Keep CSS scaleY at 1 — stretching in the browser pixelates. */
   const songsPardaScaleY = 1;
-  /* Keep increased Singer | Poet | Theme gaps (do not lose). */
-  const catBtnPadX = songsPardaLayout ? 3 : 0;
+  /* Dec 9 — was 3; trim to 1 so THEME clears × after scrollRight 44
+     (row needed ~281px, only ~272 left inside pad). */
+  const catBtnPadX = songsPardaLayout ? 1 : 0;
   /* 26 Oct — rules start at Filter by (PREV 4px inset).
      PREV right end: scrollCenter (= mid of ×). 2 Nov — extend through the full ×
      (28px glyph ≈ 14px past center) so all 3 rules cover letter column + ×. */
   const ruleInset = 0;
-  const closeGlyphHalfPx = songsPardaLayout ? 14 : 0;
   const ruleRightInset = songsPardaLayout
     ? Math.max(0, scrollCenter - closeGlyphHalfPx)
     : 0;
@@ -406,6 +421,49 @@ export default function CLFilterPanel({
     setThumbHeight(th);
     setThumbTop(tp);
   }, []);
+
+  /** Dec 1 — custom track was pointer-events:none so drag never worked. */
+  const onScrollbarThumbPointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const el = scrollRef.current;
+      if (!el) return;
+      const trackH = Math.max(1, listMaxHeight - 48);
+      const thumbH = Math.max(1, (thumbHeight / listMaxHeight) * trackH);
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      const startY = e.clientY;
+      const startScroll = el.scrollTop;
+      const onMove = (ev: PointerEvent) => {
+        const dy = ev.clientY - startY;
+        const thumbRange = Math.max(1, trackH - thumbH);
+        el.scrollTop = startScroll + (dy / thumbRange) * maxScroll;
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    },
+    [listMaxHeight, thumbHeight]
+  );
+
+  const onScrollbarTrackPointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.target !== e.currentTarget) return;
+      const el = scrollRef.current;
+      if (!el) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const trackH = Math.max(1, listMaxHeight - 48);
+      const thumbH = Math.max(1, (thumbHeight / listMaxHeight) * trackH);
+      const y = e.clientY - rect.top - thumbH / 2;
+      const thumbRange = Math.max(1, trackH - thumbH);
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      el.scrollTop = (Math.max(0, Math.min(thumbRange, y)) / thumbRange) * maxScroll;
+    },
+    [listMaxHeight, thumbHeight]
+  );
 
   // On open: reset list scroll + schedule thumb recalc after layout/animation settle.
   useEffect(() => {
@@ -738,7 +796,8 @@ export default function CLFilterPanel({
                         <span
                           style={{
                             fontFamily: FONT,
-                            fontSize: '18px',
+                            /* Dec 1 songs: Filter by smaller than SINGER|POET|THEME. PREV: 18px. */
+                            fontSize: songsPardaLayout ? '15px' : '18px',
                             fontWeight: 400,
                             color: '#333333',
                             marginRight: singleListMode ? 0 : songsPardaLayout ? '6px' : '10px',
@@ -770,6 +829,8 @@ export default function CLFilterPanel({
                                   cursor: 'pointer',
                                   padding: `0 ${catBtnPadX}px`,
                                   whiteSpace: 'nowrap',
+                                  /* Dec 1 songs: SINGER | POET | THEME */
+                                  textTransform: songsPardaLayout ? 'uppercase' : undefined,
                                 }}
                               >
                                 {labelFor(cat)}
@@ -897,7 +958,8 @@ export default function CLFilterPanel({
                                 onClick={() => catalogList.onSelect(entry.id)}
                                 style={{
                                   fontFamily: FONT,
-                                  fontWeight: isActive ? 400 : 300,
+                                  /* Dec 1 songs: selected = pink only, not heavier weight. */
+                                  fontWeight: songsPardaLayout ? 300 : isActive ? 400 : 300,
                                   fontSize: listFontPx,
                                   lineHeight: '1.3',
                                   color: isActive
@@ -956,7 +1018,8 @@ export default function CLFilterPanel({
                               onClick={() => handleFilterSelect(activeCategory, item.id)}
                               style={{
                                 fontFamily: FONT,
-                                fontWeight: isSelected ? 400 : 300,
+                                /* Dec 1 songs: selected = pink only, not heavier weight. PREV: 400. */
+                                fontWeight: songsPardaLayout ? 300 : isSelected ? 400 : 300,
                                 fontSize: listFontPx,
                                 lineHeight: '1.3',
                                 /* 26 Oct songs: idle words #333333 (e.g. aap). PREV: #6F6F72. */
@@ -1002,6 +1065,7 @@ export default function CLFilterPanel({
                     {/* Custom scrollbar — track height tracks live list clientHeight */}
                     {listMaxHeight > 0 && showScrollbar && (
                       <div
+                        onPointerDown={onScrollbarTrackPointerDown}
                         style={{
                           position: 'absolute',
                           top: '24px',
@@ -1010,10 +1074,12 @@ export default function CLFilterPanel({
                           height: `${listMaxHeight - 48}px`,
                           background: scrollTrack,
                           borderRadius: '3px',
-                          pointerEvents: 'none',
+                          pointerEvents: 'auto',
+                          cursor: 'pointer',
                         }}
                       >
                         <div
+                          onPointerDown={onScrollbarThumbPointerDown}
                           style={{
                             position: 'absolute',
                             top: `${(thumbTop / listMaxHeight) * (listMaxHeight - 48)}px`,
@@ -1022,6 +1088,8 @@ export default function CLFilterPanel({
                             background: scrollThumb,
                             borderRadius: '3px',
                             transition: 'top 0.05s linear',
+                            cursor: 'grab',
+                            touchAction: 'none',
                           }}
                         />
                       </div>
@@ -1080,7 +1148,7 @@ export default function CLFilterPanel({
                         >
                           <FilterSelectionChips
                             items={selectedFilters}
-                            onRemove={onRemoveFilter}
+                            onRemove={(type, value) => onRemoveFilter(type as FilterType, value)}
                             stackTranslation={songsPardaLayout}
                           />
                         </div>

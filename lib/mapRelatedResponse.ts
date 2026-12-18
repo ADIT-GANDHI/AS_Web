@@ -351,6 +351,13 @@ export function normalizeRelatedResponse(json: any): RelatedContent | null {
       : [];
   }
 
+  /* Dec 1 / client — CMS `data.all` is the curated Explore “All” mix
+     (directly related + cross-keyword picks). Preserve it so the UI does not
+     rebuild All by dumping keyword[0] first (looked identical to first chip). */
+  data.all = Array.isArray(raw.all)
+    ? sortRelatedByAdminFirst(raw.all.map(mapRelatedItem))
+    : [];
+
   data.keywords = Array.isArray(raw.keywords)
     ? sortRelatedByAdminFirst(raw.keywords.map(mapRelatedKeyword))
     : [];
@@ -358,7 +365,7 @@ export function normalizeRelatedResponse(json: any): RelatedContent | null {
   data.glossary = Array.isArray(raw.glossary)
     ? raw.glossary
         .map(mapRelatedGlossaryItem)
-        .filter((item) => item.term)
+        .filter((item: { term: string }) => item.term)
     : [];
 
   if (Array.isArray(raw.people) && raw.people.length) {
@@ -452,6 +459,7 @@ export const EMPTY_RELATED: RelatedContent = {
     reflections: [],
     other: [],
     films: [],
+    all: [],
     keywords: [],
     glossary: [],
   },

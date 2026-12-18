@@ -58,7 +58,7 @@ function mapFilmItem(it: Record<string, unknown>): MappedFilm {
     id: String(it.id || ''),
     title: String(it.english_transliteration || it.original_title || ''),
     subtitle: String(it.english_translation || ''),
-    director: formatFilmDirector(it.director_name_english || it.director_names_english),
+    director: formatFilmDirector((it.director_name_english || it.director_names_english) as string | string[] | undefined),
     duration: String(it.duration || ''),
     year: String(it.year_of_production || it.year || ''),
     languages: String(it.language || it.film_language || '').trim(),

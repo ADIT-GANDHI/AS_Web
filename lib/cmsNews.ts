@@ -22,6 +22,7 @@ type NewsPopup = {
   published?: string | null;
   show_on_home?: string | null;
   sequence_order?: string | number | null;
+  image_caption?: string;
 };
 
 type NewsRow = {

@@ -40,13 +40,12 @@
   flex-direction: column;
 }
 
-/* Layered listing bg (SongsListingBackground) — artboard 1440×3900 design export */
+/* Songs listing bg — one composite sheet (marble + tamburas locked).
+   Dec 9 — parallax 1:0.75 as bg:scroll (bg faster). PREV: split layers
+   with marble lagging at 0.75; before that flat composite, no parallax. */
 .cl-songs-bg-layers {
   --cl-songs-bg-artboard-w: 1440;
-  --cl-songs-bg-marble-unit: 3900;
   --cl-songs-bg-marble-mirror-unit: 7800;
-  --cl-songs-bg-triangles-unit: 2370;
-  --cl-songs-bg-tamburas-unit: 2603;
   position: absolute;
   top: 0;
   left: 0;
@@ -54,9 +53,9 @@
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  background-color: #ede8df;
 }
 
-/* One mirrored 3900px module (marble + triangles + tamburas pre-composited). */
 .cl-songs-bg-sheet {
   position: absolute;
   inset: 0;
